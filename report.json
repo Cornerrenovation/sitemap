@@ -1,8 +1,31 @@
 {
- "checked": "2026-12-24T12:32:52+00:00",
- "pages": 407,
+ "checked": "2026-12-24T18:26:26+00:00",
+ "pages": 406,
  "added": [],
- "removed": [],
- "changed": [],
- "no_answer": []
+ "removed": [
+  "https://cornerrenovation.com/projects/light-oak-japandi-kitchen-in-north-california"
+ ],
+ "changed": [
+  "https://cornerrenovation.com/countertops",
+  "https://cornerrenovation.com/designers/agustina-ricci",
+  "https://cornerrenovation.com/installation",
+  "https://cornerrenovation.com/lead-time",
+  "https://cornerrenovation.com/pricing",
+  "https://cornerrenovation.com/projects/curved-japandi-kitchen-in-san-mateo",
+  "https://cornerrenovation.com/projects/japandi-dark-oak-kitchen-in-bulgaria",
+  "https://cornerrenovation.com/projects/japandi-inspired-minimalist-kitchen-in-san-francisco",
+  "https://cornerrenovation.com/projects/minimalist-kitchen-in-the-loire-valley",
+  "https://cornerrenovation.com/projects/oak-japandi-kitchen-in-dallas",
+  "https://cornerrenovation.com/projects/scandinavian-oak-home-in-boston",
+  "https://cornerrenovation.com/samples",
+  "https://cornerrenovation.com/showroom",
+  "https://cornerrenovation.com/styles/contemporary-kitchens",
+  "https://cornerrenovation.com/styles/japandi-kitchens",
+  "https://cornerrenovation.com/styles/japanese-kitchens",
+  "https://cornerrenovation.com/styles/light-oak-kitchens",
+  "https://cornerrenovation.com/styles/minimalist-kitchens",
+  "https://cornerrenovation.com/styles/scandinavian-kitchens"
+ ],
+ "no_answer": [],
+ "dead_links": {}
 }
