@@ -3,7 +3,8 @@
 It opens every page it knows, follows the links on them, and lists each page that is public: in one of the sections
 below, answers 200, is not noindex, names itself as canonical, and is not disallowed in robots.txt. Anything else stays
 out. lastmod changes only when the page's own text changes.
-A run that would lose more than 5% of the pages writes nothing and fails, so an outage cannot empty the sitemap."""
+A run that would lose more than 5% of the pages writes nothing and fails, so an outage cannot empty the sitemap.
+report.json also lists dead_links: a page of ours that answers 404 or 410, and the live pages that still link to it."""
 import concurrent.futures as cf, datetime, hashlib, html.parser, json, re, sys, urllib.error, urllib.parse, urllib.request
 BASE = 'https://cornerrenovation.com'
 PUBLIC = re.compile(r'^(/(blog|our-kitchens|projects|styles|ideas|designers)/[^/]+|/[^/]+|)$')
@@ -63,16 +64,18 @@ def main():
     ok = lambda path: bool(PUBLIC.match(path)) and not path.startswith(dis) and not (path + '/').startswith(dis)
     today = datetime.datetime.now(datetime.timezone.utc).date().isoformat()
     state = json.load(open('state.json')); known = state['pages']
-    todo, seen, out, held = {norm(u, BASE) for u in known} | {BASE, BASE + '/blog'}, set(), {}, []
+    todo, seen, out, held, linked, dead = {norm(u, BASE) for u in known} | {BASE, BASE + '/blog'}, set(), {}, [], {}, set()
     with cf.ThreadPoolExecutor(8) as ex:
         while todo:
             batch = sorted(todo - seen); seen |= todo; todo = set()
             for url, code, p in ex.map(fetch, batch):
                 path = urllib.parse.urlsplit(url).path
                 if code == 'no answer' and url in known: out[url] = known[url]; held.append(url); continue   # a page that does not answer today stays listed
+                if code in (404, 410): dead.add(url)
                 if code != 200: continue
                 for h in p.links:
                     n = norm(h, url or BASE)
+                    if n: linked.setdefault(n, set()).add(path or '/')
                     if n and n not in seen and ok(urllib.parse.urlsplit(n).path): todo.add(n)
                 if '?' in url or p.noindex or not ok(path): continue
                 if p.canon and norm(p.canon, url) != url: continue
@@ -85,6 +88,7 @@ def main():
     rows = ''.join(f'  <url><loc>{html.escape(u)}</loc><lastmod>{out[u]["lastmod"]}</lastmod></url>\n' for u in sorted(out))
     open('sitemap.xml', 'w').write('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + rows + '</urlset>\n')
     json.dump({'pages': dict(sorted(out.items()))}, open('state.json', 'w'), indent=0)
-    rep = {'checked': datetime.datetime.now(datetime.timezone.utc).isoformat(timespec='seconds'), 'pages': len(out), 'added': added, 'removed': gone, 'changed': changed, 'no_answer': held}
+    rep = {'checked': datetime.datetime.now(datetime.timezone.utc).isoformat(timespec='seconds'), 'pages': len(out), 'added': added, 'removed': gone, 'changed': changed, 'no_answer': held,
+           'dead_links': {u.replace(BASE, ''): sorted(linked[u])[:40] for u in sorted(dead) if u in linked}}
     json.dump(rep, open('report.json', 'w'), indent=1); print(json.dumps(rep, indent=1)[:3000])
 main()
