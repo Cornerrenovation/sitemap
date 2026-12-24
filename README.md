@@ -1,3 +1,3 @@
 # Sitemap of cornerrenovation.com
 
-`robot.py` runs twice a day in GitHub Actions and writes `sitemap.xml`: every public page of the site, with the date its text last changed. `report.json` holds the last run: when, how many pages, what was added, removed or changed. robots.txt of the site points here.
+`robot.py` runs twice a day in GitHub Actions and writes `sitemap.xml`: every public page of the site, with the date its text last changed. `report.json` holds the last run: when, how many pages, what was added, removed or changed. It also lists `dead_links` (a page of ours that answers 404, and the live pages that still link to it) and `unclosed_tags` (pages where a block of code opens a tag and never closes it). Both lists should be empty. robots.txt of the site points here.

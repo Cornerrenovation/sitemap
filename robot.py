@@ -4,16 +4,19 @@ It opens every page it knows, follows the links on them, and lists each page tha
 below, answers 200, is not noindex, names itself as canonical, and is not disallowed in robots.txt. Anything else stays
 out. lastmod changes only when the page's own text changes.
 A run that would lose more than 5% of the pages writes nothing and fails, so an outage cannot empty the sitemap.
-report.json also lists dead_links: a page of ours that answers 404 or 410, and the live pages that still link to it."""
-import concurrent.futures as cf, datetime, hashlib, html.parser, json, re, sys, urllib.error, urllib.parse, urllib.request
+report.json also lists dead_links: a page of ours that answers 404 or 410, and the live pages that still link to it,
+and unclosed_tags: pages where a block of code opens a tag and never closes it, or closes it twice. Such a page still
+shows its text, but everything after that place gets squeezed or shifted."""
+import collections, concurrent.futures as cf, datetime, hashlib, html.parser, json, re, sys, urllib.error, urllib.parse, urllib.request
 BASE = 'https://cornerrenovation.com'
 PUBLIC = re.compile(r'^(/(blog|our-kitchens|projects|styles|ideas|designers)/[^/]+|/[^/]+|)$')
 UA = {'User-Agent': 'Mozilla/5.0 (compatible; sitemap-robot)'}
 VOID = set('area base br col embed hr img input link meta source track wbr'.split())
+PAIRS = set('div section main article figure details summary ul ol table'.split())   # tags that must close as often as they open
 
 class Page(html.parser.HTMLParser):
     def __init__(s):
-        super().__init__(convert_charrefs=True); s.stack = []; s.skip = 0; s.text = []; s.links = set(); s.canon = None; s.noindex = False
+        super().__init__(convert_charrefs=True); s.stack = []; s.skip = 0; s.text = []; s.links = set(); s.canon = None; s.noindex = False; s.pairs = collections.Counter()
     def handle_starttag(s, t, a):
         a = dict(a); c = a.get('class') or ''
         if t == 'a' and a.get('href'): s.links.add(a['href'])
@@ -21,9 +24,11 @@ class Page(html.parser.HTMLParser):
         if t == 'meta' and (a.get('name') or '').lower() in ('robots', 'googlebot') and 'noindex' in (a.get('content') or '').lower(): s.noindex = True
         if t == 'meta' and (a.get('name') or '').lower() == 'description': s.text.append(a.get('content') or '')
         if t in VOID: return
+        if t in PAIRS: s.pairs[t] += 1
         off = t in ('script', 'style', 'nav', 'footer', 'noscript', 'svg') or 'w-dyn-list' in c or 'footer' in c   # lists of other pages and the footer are not this page's text
         s.stack.append((t, off)); s.skip += off
     def handle_endtag(s, t):
+        if t in PAIRS: s.pairs[t] -= 1
         if t in VOID or not any(x[0] == t for x in s.stack): return
         while s.stack:
             n, off = s.stack.pop(); s.skip -= off
@@ -64,7 +69,7 @@ def main():
     ok = lambda path: bool(PUBLIC.match(path)) and not path.startswith(dis) and not (path + '/').startswith(dis)
     today = datetime.datetime.now(datetime.timezone.utc).date().isoformat()
     state = json.load(open('state.json')); known = state['pages']
-    todo, seen, out, held, linked, dead = {norm(u, BASE) for u in known} | {BASE, BASE + '/blog'}, set(), {}, [], {}, set()
+    todo, seen, out, held, linked, dead, broken = {norm(u, BASE) for u in known} | {BASE, BASE + '/blog'}, set(), {}, [], {}, set(), {}
     with cf.ThreadPoolExecutor(8) as ex:
         while todo:
             batch = sorted(todo - seen); seen |= todo; todo = set()
@@ -73,6 +78,7 @@ def main():
                 if code == 'no answer' and url in known: out[url] = known[url]; held.append(url); continue   # a page that does not answer today stays listed
                 if code in (404, 410): dead.add(url)
                 if code != 200: continue
+                if '?' not in url and any(p.pairs.values()): broken[path or '/'] = {t: n for t, n in sorted(p.pairs.items()) if n}
                 for h in p.links:
                     n = norm(h, url or BASE)
                     if n: linked.setdefault(n, set()).add(path or '/')
@@ -89,6 +95,7 @@ def main():
     open('sitemap.xml', 'w').write('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + rows + '</urlset>\n')
     json.dump({'pages': dict(sorted(out.items()))}, open('state.json', 'w'), indent=0)
     rep = {'checked': datetime.datetime.now(datetime.timezone.utc).isoformat(timespec='seconds'), 'pages': len(out), 'added': added, 'removed': gone, 'changed': changed, 'no_answer': held,
-           'dead_links': {u.replace(BASE, ''): sorted(linked[u])[:40] for u in sorted(dead) if u in linked}}
+           'dead_links': {u.replace(BASE, ''): sorted(linked[u])[:40] for u in sorted(dead) if u in linked},
+           'unclosed_tags': dict(sorted(broken.items()))}
     json.dump(rep, open('report.json', 'w'), indent=1); print(json.dumps(rep, indent=1)[:3000])
 main()
